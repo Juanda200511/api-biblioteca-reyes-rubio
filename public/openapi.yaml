@@ -1,0 +1,436 @@
+openapi: 3.0.3
+info:
+  title: API Biblioteca
+  description: API REST de una biblioteca conectada a Supabase.
+  version: 1.0.0
+servers:
+  - url: /api
+tags:
+  - name: Sistema
+  - name: Catálogo
+  - name: Libros
+  - name: Préstamos
+paths:
+  /health:
+    get:
+      tags: [Sistema]
+      operationId: verificarEstado
+      summary: Verifica que la API responde
+      responses:
+        '200':
+          description: Estado de la API y presencia de la configuración de Supabase.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, base_de_datos_configurada]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  base_de_datos_configurada:
+                    type: boolean
+  /categorias:
+    get:
+      tags: [Catálogo]
+      operationId: listarCategorias
+      summary: Lista las categorías
+      responses:
+        '200':
+          description: Categorías ordenadas por ID.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Categoria'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+  /autores:
+    get:
+      tags: [Catálogo]
+      operationId: listarAutores
+      summary: Lista los autores
+      responses:
+        '200':
+          description: Autores ordenados por ID.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Autor'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+  /socios:
+    get:
+      tags: [Catálogo]
+      operationId: listarSocios
+      summary: Lista los socios
+      responses:
+        '200':
+          description: Socios ordenados por ID.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Socio'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+  /libros:
+    get:
+      tags: [Libros]
+      operationId: listarLibros
+      summary: Lista los libros
+      parameters:
+        - name: categoria_id
+          in: query
+          required: false
+          description: Limita la búsqueda a una categoría.
+          schema:
+            $ref: '#/components/schemas/Id'
+          example: 1
+      responses:
+        '200':
+          description: Libros ordenados por ID.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Libro'
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+    post:
+      tags: [Libros]
+      operationId: crearLibro
+      summary: Crea un libro
+      description: Si omites ejemplares_disponibles, el libro comienza con un ejemplar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/CamposLibro'
+                - required: [titulo, isbn, categoria_id, autor_id]
+            example:
+              titulo: Aprendiendo SQL
+              isbn: '9781492057611'
+              anio_publicacion: 2020
+              ejemplares_disponibles: 2
+              categoria_id: 1
+              autor_id: 1
+      responses:
+        '201':
+          description: Libro creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Libro'
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '409':
+          $ref: '#/components/responses/IsbnRepetido'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+  /libros/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdRuta'
+    get:
+      tags: [Libros]
+      operationId: obtenerLibro
+      summary: Obtiene un libro por su ID
+      responses:
+        '200':
+          description: Libro encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Libro'
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+    put:
+      tags: [Libros]
+      operationId: actualizarLibro
+      summary: Actualiza un libro
+      description: Envía por lo menos uno de los campos del libro.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CamposLibro'
+            example:
+              titulo: Aprendiendo SQL
+              ejemplares_disponibles: 3
+      responses:
+        '200':
+          description: Libro actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Libro'
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          $ref: '#/components/responses/IsbnRepetido'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+    delete:
+      tags: [Libros]
+      operationId: eliminarLibro
+      summary: Elimina un libro
+      responses:
+        '200':
+          description: Libro eliminado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje]
+                properties:
+                  mensaje:
+                    type: string
+                    example: Libro eliminado
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El libro tiene préstamos registrados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+  /prestamos:
+    get:
+      tags: [Préstamos]
+      operationId: listarPrestamos
+      summary: Lista los préstamos
+      responses:
+        '200':
+          description: Préstamos ordenados por ID.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Prestamo'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+    post:
+      tags: [Préstamos]
+      operationId: registrarPrestamo
+      summary: Registra un préstamo y descuenta un ejemplar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [libro_id, socio_id]
+              properties:
+                libro_id:
+                  $ref: '#/components/schemas/Id'
+                socio_id:
+                  $ref: '#/components/schemas/Id'
+            example:
+              libro_id: 1
+              socio_id: 1
+      responses:
+        '201':
+          description: Préstamo registrado con estado activo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El libro no tiene ejemplares disponibles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+  /prestamos/{id}/devolver:
+    parameters:
+      - $ref: '#/components/parameters/IdRuta'
+    put:
+      tags: [Préstamos]
+      operationId: devolverPrestamo
+      summary: Marca un préstamo como devuelto y suma un ejemplar
+      responses:
+        '200':
+          description: Préstamo devuelto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prestamo'
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '409':
+          description: El préstamo ya fue devuelto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/ErrorServidor'
+components:
+  parameters:
+    IdRuta:
+      name: id
+      in: path
+      required: true
+      description: Identificador del recurso.
+      schema:
+        $ref: '#/components/schemas/Id'
+      example: 1
+  responses:
+    SolicitudInvalida:
+      description: Hay campos faltantes, desconocidos, inválidos o referencias incorrectas.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NoEncontrado:
+      description: No existe el recurso solicitado o uno de los recursos referenciados.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    IsbnRepetido:
+      description: Ya existe un libro con ese ISBN.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ErrorServidor:
+      description: Error interno o falta la configuración de la base de datos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9007199254740991
+    Categoria:
+      type: object
+      required: [id, nombre, descripcion]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        nombre:
+          type: string
+        descripcion:
+          type: string
+          nullable: true
+    Autor:
+      type: object
+      required: [id, nombre, nacionalidad]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        nombre:
+          type: string
+        nacionalidad:
+          type: string
+          nullable: true
+    Socio:
+      type: object
+      required: [id, nombre, correo, telefono, created_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        nombre:
+          type: string
+        correo:
+          type: string
+        telefono:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    CamposLibro:
+      type: object
+      minProperties: 1
+      properties:
+        titulo:
+          type: string
+          minLength: 1
+        isbn:
+          type: string
+          minLength: 1
+        anio_publicacion:
+          type: integer
+          nullable: true
+          minimum: 1000
+          maximum: 2100
+        ejemplares_disponibles:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        categoria_id:
+          $ref: '#/components/schemas/Id'
+        autor_id:
+          $ref: '#/components/schemas/Id'
+    Libro:
+      allOf:
+        - $ref: '#/components/schemas/CamposLibro'
+        - type: object
+          required: [id, titulo, isbn, anio_publicacion, ejemplares_disponibles, categoria_id, autor_id, created_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            created_at:
+              type: string
+              format: date-time
+    Prestamo:
+      type: object
+      required: [id, libro_id, socio_id, fecha_prestamo, fecha_devolucion, estado]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        libro_id:
+          $ref: '#/components/schemas/Id'
+        socio_id:
+          $ref: '#/components/schemas/Id'
+        fecha_prestamo:
+          type: string
+          format: date
+        fecha_devolucion:
+          type: string
+          format: date
+          nullable: true
+        estado:
+          type: string
+          enum: [activo, devuelto]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
